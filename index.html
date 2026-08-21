@@ -333,9 +333,46 @@ function buildRoutine(a){
   return { reasons: reasons, weeks: weeks, ingredientGuide: ingredientGuide };
 }
 
+/* ===================== ACCESS CODE GATE ===================== */
+var ACCESS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxvPyhpp1Br0D9mYp84RdCwvRUN3IS3kuncA9c-ZXqUeuV55h9hnWAa2CsUuHBqcV43/exec";
+
+var codeState = { checking:false, error:"" };
+
+function submitAccessCode(){
+  var input = document.getElementById('accessCodeInput');
+  var code = input ? input.value.trim() : "";
+  if(!code){
+    codeState.error = "اكتبي الكود الأول";
+    render();
+    return;
+  }
+  codeState.checking = true;
+  codeState.error = "";
+  render();
+
+  var url = ACCESS_SCRIPT_URL + "?code=" + encodeURIComponent(code);
+  fetch(url)
+    .then(function(res){ return res.json(); })
+    .then(function(data){
+      codeState.checking = false;
+      if(data.valid){
+        state.screen = "intro";
+        render();
+      } else {
+        codeState.error = data.message || "الكود غير صحيح";
+        render();
+      }
+    })
+    .catch(function(err){
+      codeState.checking = false;
+      codeState.error = "حصلت مشكلة في الاتصال، جربي تاني";
+      render();
+    });
+}
+
 /* ===================== STATE ===================== */
 var state = {
-  screen: "intro", // intro | assessment | redflag-stop | result
+  screen: "code-gate", // code-gate | intro | assessment | redflag-stop | result
   sectionIndex: 0,
   answers: {},
   acknowledgedRisk: false
@@ -408,6 +445,21 @@ function el(html){
   var d = document.createElement('div');
   d.innerHTML = html;
   return d.firstElementChild;
+}
+
+function renderCodeGate(){
+  var errorHtml = codeState.error ? '<p style="color:var(--clay);font-size:14px;margin-top:10px;">'+codeState.error+'</p>' : '';
+  var btnLabel = codeState.checking ? "جاري التحقق..." : "دخول";
+  return (
+    '<div class="intro-wrap" style="max-width:480px;">'+
+      '<span class="intro-eyebrow">وصول خاص</span>'+
+      '<h1 class="intro-title" style="font-size:28px;">أدخلي كود الوصول</h1>'+
+      '<p class="intro-sub">الكود ده وصلك من صاحب/ة المحتوى اللي حولك على الموقع ده.</p>'+
+      '<input type="text" id="accessCodeInput" placeholder="مثال: HAIR-XXXXX" style="width:100%;max-width:320px;padding:14px 16px;font-size:15px;border:1px solid var(--line);margin-bottom:14px;text-align:center;direction:ltr;">'+
+      '<div><button type="button" class="cta-btn" id="submitCodeBtn" '+(codeState.checking?'disabled':'')+'>'+btnLabel+'</button></div>'+
+      errorHtml+
+    '</div>'
+  );
 }
 
 function renderIntro(){
@@ -546,7 +598,8 @@ function renderResult(){
 function render(){
   var root = document.getElementById('root');
   var html = '';
-  if(state.screen === 'intro') html = renderIntro();
+  if(state.screen === 'code-gate') html = renderCodeGate();
+  else if(state.screen === 'intro') html = renderIntro();
   else if(state.screen === 'assessment') html = renderAssessment();
   else if(state.screen === 'redflag-stop') html = renderRedflagStop();
   else if(state.screen === 'result') html = renderResult();
@@ -556,6 +609,15 @@ function render(){
 }
 
 function attachEvents(){
+  var submitCodeBtn = document.getElementById('submitCodeBtn');
+  if(submitCodeBtn) submitCodeBtn.addEventListener('click', submitAccessCode);
+  var accessCodeInput = document.getElementById('accessCodeInput');
+  if(accessCodeInput){
+    accessCodeInput.addEventListener('keydown', function(e){
+      if(e.key === 'Enter') submitAccessCode();
+    });
+  }
+
   var startBtn = document.getElementById('startBtn');
   if(startBtn) startBtn.addEventListener('click', startAssessment);
 
